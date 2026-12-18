@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=-Fr-C0EFwnCdqiiD-Cz1om7RHdeWcmTZE3SpI1aLyNOFQp3Axvo5ZD8xlUZlPOYknYt2E4jE0TpAldi1i0ogsgtV1MXtQ7Qy-uKcEUJUqvchF__F8hzQy7mbZoW_8GPL1TIbNDBipO5LbzNsB3SAGHmeNYJato79fNfy9Nnedgy3JBS7waKV0Q7c07DHRWZuNfFDFMuPtMpc-5Mecmwmdg5RM9Is5R2eWAAl-HyXoVQp8vq4FaUwrmy2urTqgOstdTcCO3tg2taDZ7gnYnSEzptS6w8T39lmmRoyX23WgGWeVOqaQezvHd220AZkVMM-WyMzezHZNUAMjCYSw1sSqQ" charset="UTF-8"></script><script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=gObz7A1qerpAIHUXgxtCjst_633KxPmEPWa1j13pYacxkMeJOPfOlDVrVxrEEs4G3Zu3Yh1INZptlCl_wXabG4NT81ar6aj0XBXElSIaoEhG2jZvTnZ85PSoP0KX_7YeIQNUUOoPRWwKdGFiOH7vpXQLGSx1UmPIedgmvPT8TYZIpQWAFBT6L3KPv-DGdLbhTkpdbgk-kge9ffWANUcnwrPPNiKda307QHdmR6-EkbvS-w71FL0RkQxnO-qkuxaHHSpWOgA8XDIkZU0ibdbMVIQU5RMv8KX9ePcGBqTEZ8Q8v-DsBQv2G61WZJZmj_ycPKeZ-K2cA8eM9SDKx2TFYQ" charset="UTF-8"></script><script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1205,6 +1205,9 @@
     const ceoColors = ['#8B5CF6', '#002E5B', '#F59E0B', '#248A3D', '#124090', '#5EB839', '#0A192F', '#38BDF8', '#EC4899', '#14B8A6'];
     
     Chart.register(ChartDataLabels);
+    if (window.ChartDataLabels) {
+      Chart.defaults.set('plugins.datalabels', { display: true });
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
@@ -3839,29 +3842,68 @@
       renderRegionalTable(selectedQ);
     }
 
+    function formatDataLabelText(value, validTotal, isMulti = false) {
+      const numericValue = Number(value) || 0;
+      if (numericValue <= 0) return '';
+      const denom = Number(validTotal) > 0 ? Number(validTotal) : numericValue;
+      const pct = ((numericValue / denom) * 100).toFixed(1).replace('.', ',');
+      return `${pct}% (${numericValue})`;
+    }
+
+    function getBarLabelStyle(value, allValues, indexAxis, isWideMarket = false) {
+      const maxVal = Math.max(0, ...(allValues || []).map(v => Number(v) || 0));
+      const ratio = maxVal > 0 ? (Number(value) || 0) / maxVal : 0;
+      const fitsInside = indexAxis === 'y' ? ratio >= 0.25 : ratio >= 0.35;
+
+      if (fitsInside) {
+        return {
+          color: '#ffffff',
+          backgroundColor: 'rgba(15, 23, 42, 0.35)',
+          anchor: 'center',
+          align: 'center',
+          offset: 0
+        };
+      }
+
+      return {
+        color: '#0f172a',
+        backgroundColor: 'rgba(255, 255, 255, 0.96)',
+        anchor: 'end',
+        align: indexAxis === 'x' ? 'top' : 'right',
+        offset: isWideMarket ? 4 : 6
+      };
+    }
+
     function renderMainChart(question, counts, type, isMulti, isNumeric, statsObj, validTotal) {
       if (mainChartInstance) mainChartInstance.destroy();
-      
+
       if (isNumeric) {
         document.getElementById('chartTitle').textContent = question;
         return;
       }
-      
-      const ctx = document.getElementById('mainChart').getContext('2d');
-      const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+
+      const canvas = document.getElementById('mainChart');
+      const ctx = canvas.getContext('2d');
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
       const labels = sorted.map(x => x[0]);
       const data = sorted.map(x => x[1]);
-      let chartType = type === 'bar-v' ? 'bar' : (type === 'bar' ? 'bar' : type);
-      let indexAxis = type === 'bar' ? 'y' : 'x';
+      const sumData = data.reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const effectiveTotal = Number(validTotal) > 0 ? Number(validTotal) : sumData;
+      const chartType = type === 'bar-v' ? 'bar' : (type === 'bar' ? 'bar' : type);
+      const indexAxis = type === 'bar' ? 'y' : 'x';
+      const isDoughnut = chartType === 'doughnut' || chartType === 'pie';
       const isWideMarketChart = question === 'Principales mercados de exportación';
       const canvasWrapper = document.getElementById('canvasWrapper');
       if (canvasWrapper) {
         canvasWrapper.classList.toggle('h-96', !isWideMarketChart);
         canvasWrapper.classList.toggle('h-[520px]', isWideMarketChart);
       }
-      
+
+      const plugins = window.ChartDataLabels ? [window.ChartDataLabels] : [];
+
       mainChartInstance = new Chart(ctx, {
         type: chartType,
+        plugins: plugins,
         data: {
           labels: labels,
           datasets: [{
@@ -3877,35 +3919,46 @@
           responsive: true,
           maintainAspectRatio: false,
           indexAxis: indexAxis,
+          layout: {
+            padding: isDoughnut ? 8 : (indexAxis === 'y' ? { right: 92 } : { top: 28 })
+          },
           plugins: {
             datalabels: {
-              color: isWideMarketChart && indexAxis === 'x' ? '#23303D' : '#ffffff',
-              backgroundColor: isWideMarketChart && indexAxis === 'x' ? 'rgba(255,255,255,0.92)' : undefined,
-              borderRadius: isWideMarketChart && indexAxis === 'x' ? 3 : 0,
-              padding: isWideMarketChart && indexAxis === 'x' ? 3 : 0,
-              anchor: 'end',
-              align: indexAxis === 'x' ? 'top' : 'end',
-              offset: indexAxis === 'x' ? 3 : 0,
-              clamp: false,
-              font: { weight: 'bold', size: isWideMarketChart ? 9 : 11 },
-              formatter: function(value) {
-                let pct = validTotal > 0 ? (value / validTotal) * 100 : 0;
-                if (pct < 5) return null;
-                return pct.toFixed(1).replace('.', ',') + '%';
-              }
+              display: (context) => (Number(context.dataset.data[context.dataIndex]) || 0) > 0,
+              color: (context) => isDoughnut
+                ? '#ffffff'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, isWideMarketChart).color,
+              backgroundColor: (context) => isDoughnut
+                ? 'rgba(15, 23, 42, 0.78)'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, isWideMarketChart).backgroundColor,
+              borderRadius: 4,
+              padding: { top: 3, bottom: 3, left: 7, right: 7 },
+              anchor: (context) => isDoughnut
+                ? 'center'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, isWideMarketChart).anchor,
+              align: (context) => isDoughnut
+                ? 'center'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, isWideMarketChart).align,
+              offset: (context) => isDoughnut
+                ? 0
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, isWideMarketChart).offset,
+              clamp: true,
+              clip: false,
+              font: { weight: 'bold', size: isWideMarketChart ? 10 : 12 },
+              formatter: (value) => formatDataLabelText(value, effectiveTotal, isMulti)
             },
-            legend: { display: type === 'doughnut' || type === 'pie', position: 'right' },
+            legend: { display: isDoughnut, position: 'right' },
             tooltip: {
               callbacks: {
                 label: function(context) {
-                  let val = context.raw;
-                  let pct = validTotal > 0 ? ((val / validTotal) * 100).toFixed(1).replace('.', ',') : '0';
+                  const val = context.raw;
+                  const pct = effectiveTotal > 0 ? ((val / effectiveTotal) * 100).toFixed(1).replace('.', ',') : '0';
                   return isMulti ? ` ${val} empresas (${pct}% de aplicables)` : ` ${val} empresas (${pct}%)`;
                 }
               }
             }
           },
-          scales: (type === 'doughnut' || type === 'pie') ? {} : {
+          scales: isDoughnut ? {} : {
             x: { grid: { display: false } },
             y: { grid: { color: '#f1f5f9' } }
           }
@@ -4334,7 +4387,16 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { datalabels: { display: false } },
+            plugins: {
+              datalabels: {
+                display: (context) => (Number(context.dataset.data[context.dataIndex]) || 0) > 0,
+                color: '#ffffff',
+                anchor: 'center',
+                align: 'center',
+                font: { weight: 'bold', size: 10 },
+                formatter: v => `${Number(v).toFixed(1).replace('.', ',')}%`
+              }
+            },
             scales: {
               r: {
                 angleLines: { color: '#e2e8f0' },
@@ -5121,23 +5183,29 @@
       if (moduleChartInstances[idx]) {
         moduleChartInstances[idx].destroy();
       }
-      
+
       const dataObj = moduleChartData[idx];
       if (!dataObj || !document.getElementById(dataObj.canvasId)) return;
-      
+
       const ctx = document.getElementById(dataObj.canvasId).getContext('2d');
-      let chartType = type === 'bar-v' ? 'bar' : (type === 'bar' ? 'bar' : type);
-      let indexAxis = type === 'bar' ? 'y' : 'x';
-      
+      const chartType = type === 'bar-v' ? 'bar' : (type === 'bar' ? 'bar' : type);
+      const indexAxis = type === 'bar' ? 'y' : 'x';
+      const isDoughnut = chartType === 'doughnut' || chartType === 'pie';
+      const sumData = (dataObj.data || []).reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const effectiveTotal = Number(dataObj.validTotal) > 0 ? Number(dataObj.validTotal) : sumData;
+
       const displayLabels = dataObj.labels.map(label => {
-        if ((type === 'bar-v' || type === 'doughnut') && label.length > 25) {
-            return label.substring(0, 22) + '...';
+        if ((type === 'bar-v' || isDoughnut) && label.length > 25) {
+          return label.substring(0, 22) + '...';
         }
         return label;
       });
 
+      const plugins = window.ChartDataLabels ? [window.ChartDataLabels] : [];
+
       const inst = new Chart(ctx, {
         type: chartType,
+        plugins: plugins,
         data: {
           labels: displayLabels,
           datasets: [{
@@ -5153,36 +5221,47 @@
           responsive: true,
           maintainAspectRatio: false,
           indexAxis: indexAxis,
-          plugins: { 
+          layout: {
+            padding: isDoughnut ? 8 : (indexAxis === 'y' ? { right: 92 } : { top: 28 })
+          },
+          plugins: {
             datalabels: {
-              color: dataObj.isWideMarket && chartType === 'bar' ? '#23303D' : '#ffffff',
-              backgroundColor: dataObj.isWideMarket && chartType === 'bar' ? 'rgba(255,255,255,0.92)' : undefined,
-              borderRadius: dataObj.isWideMarket && chartType === 'bar' ? 3 : 0,
-              padding: dataObj.isWideMarket && chartType === 'bar' ? 3 : 0,
-              anchor: 'end',
-              align: indexAxis === 'x' ? 'top' : 'end',
-              offset: indexAxis === 'x' ? 3 : 0,
-              clamp: false,
-              font: { weight: 'bold', size: dataObj.isWideMarket ? 9 : 11 },
-              formatter: function(value) {
-                let pct = dataObj.validTotal > 0 ? (value / dataObj.validTotal) * 100 : 0;
-                if (pct < 5) return null;
-                return pct.toFixed(1).replace('.', ',') + '%';
-              }
+              display: (context) => (Number(context.dataset.data[context.dataIndex]) || 0) > 0,
+              color: (context) => isDoughnut
+                ? '#ffffff'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, dataObj.isWideMarket).color,
+              backgroundColor: (context) => isDoughnut
+                ? 'rgba(15, 23, 42, 0.78)'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, dataObj.isWideMarket).backgroundColor,
+              borderRadius: 4,
+              padding: { top: 3, bottom: 3, left: 7, right: 7 },
+              anchor: (context) => isDoughnut
+                ? 'center'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, dataObj.isWideMarket).anchor,
+              align: (context) => isDoughnut
+                ? 'center'
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, dataObj.isWideMarket).align,
+              offset: (context) => isDoughnut
+                ? 0
+                : getBarLabelStyle(context.dataset.data[context.dataIndex], context.dataset.data, indexAxis, dataObj.isWideMarket).offset,
+              clamp: true,
+              clip: false,
+              font: { weight: 'bold', size: dataObj.isWideMarket ? 10 : 12 },
+              formatter: (value) => formatDataLabelText(value, effectiveTotal, dataObj.isMulti)
             },
-            legend: { display: chartType === 'doughnut' || chartType === 'pie', position: dataObj.isComplex ? 'right' : 'bottom' },
+            legend: { display: isDoughnut, position: dataObj.isComplex ? 'right' : 'bottom' },
             tooltip: {
-                callbacks: {
-                    title: function(context) { return dataObj.labels[context[0].dataIndex]; },
-                    label: function(context) {
-                        let val = context.raw;
-                        let pct = dataObj.validTotal > 0 ? ((val / dataObj.validTotal) * 100).toFixed(1).replace('.', ',') : '0';
-                        return dataObj.isMulti ? ` ${val} empresas (${pct}% de aplicables)` : ` ${val} empresas (${pct}%)`;
-                    }
+              callbacks: {
+                title: function(context) { return dataObj.labels[context[0].dataIndex]; },
+                label: function(context) {
+                  const val = context.raw;
+                  const pct = effectiveTotal > 0 ? ((val / effectiveTotal) * 100).toFixed(1).replace('.', ',') : '0';
+                  return dataObj.isMulti ? ` ${val} empresas (${pct}% de aplicables)` : ` ${val} empresas (${pct}%)`;
                 }
+              }
             }
           },
-          scales: (chartType === 'doughnut' || chartType === 'pie') ? {} : {
+          scales: isDoughnut ? {} : {
             x: { grid: { display: false } },
             y: { grid: { color: '#f1f5f9' } }
           }
