@@ -1646,7 +1646,7 @@
 
     function formatKpiValue(num, question) {
       if (num === null || isNaN(num)) return '$ 0';
-      if (question === 'Participación de exportaciones en ventas') return `${num.toFixed(1).replace('.', ',')}%`;
+      if (question === 'Participación de exportaciones en ventas') return `${num.toFixed(2).replace('.', ',')}%`;
       if (question === 'Países de exportación') return Number.isInteger(num) ? num.toString() : num.toFixed(1).replace('.', ',');
       
       const rounded = Math.round(num);
@@ -3773,7 +3773,7 @@
             unreportedCompanies.add(comp);
           } else {
             let num = parseNumericValue(rawAns);
-            if (num !== null && num > 0) {
+            if (num !== null && (selectedQ === 'Participación de exportaciones en ventas' ? num >= 0 : num > 0)) {
               numValues.push(num);
               validCompanies.add(comp);
             } else {
@@ -4192,7 +4192,8 @@
         
         if (NUMERIC_QUESTIONS.has(question)) {
           let num = parseNumericValue(ans);
-          if (parentIsNo || isConfidentialOrNoData(ans) || num === null || num === 0) {
+          const zeroIsValid = question === 'Participación de exportaciones en ventas' && num === 0;
+          if (parentIsNo || isConfidentialOrNoData(ans) || num === null || (num === 0 && !zeroIsValid)) {
             badgeStyle = 'bg-rose-100 text-rose-800 font-medium';
             displayAns = 'Confidencial / Sin Dato';
           } else {
@@ -4951,7 +4952,7 @@
               unreportedCompanies.add(comp);
             } else {
               let num = parseNumericValue(rawAns);
-              if (num !== null && num > 0) {
+              if (num !== null && (q === 'Participación de exportaciones en ventas' ? num >= 0 : num > 0)) {
                 numValues.push(num);
               } else {
                 unreportedCompanies.add(comp);
