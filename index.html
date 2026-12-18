@@ -3853,6 +3853,12 @@
       const data = sorted.map(x => x[1]);
       let chartType = type === 'bar-v' ? 'bar' : (type === 'bar' ? 'bar' : type);
       let indexAxis = type === 'bar' ? 'y' : 'x';
+      const isWideMarketChart = question === 'Principales mercados de exportación';
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      if (canvasWrapper) {
+        canvasWrapper.classList.toggle('h-96', !isWideMarketChart);
+        canvasWrapper.classList.toggle('h-[520px]', isWideMarketChart);
+      }
       
       mainChartInstance = new Chart(ctx, {
         type: chartType,
@@ -3863,6 +3869,8 @@
             data: data,
             backgroundColor: ceoColors,
             borderRadius: 6,
+            barPercentage: isWideMarketChart ? 0.82 : 0.9,
+            categoryPercentage: isWideMarketChart ? 0.92 : 1
           }]
         },
         options: {
@@ -3871,8 +3879,15 @@
           indexAxis: indexAxis,
           plugins: {
             datalabels: {
-              color: '#ffffff',
-              font: { weight: 'bold', size: 11 },
+              color: isWideMarketChart && indexAxis === 'x' ? '#23303D' : '#ffffff',
+              backgroundColor: isWideMarketChart && indexAxis === 'x' ? 'rgba(255,255,255,0.92)' : undefined,
+              borderRadius: isWideMarketChart && indexAxis === 'x' ? 3 : 0,
+              padding: isWideMarketChart && indexAxis === 'x' ? 3 : 0,
+              anchor: 'end',
+              align: indexAxis === 'x' ? 'top' : 'end',
+              offset: indexAxis === 'x' ? 3 : 0,
+              clamp: false,
+              font: { weight: 'bold', size: isWideMarketChart ? 9 : 11 },
               formatter: function(value) {
                 let pct = validTotal > 0 ? (value / validTotal) * 100 : 0;
                 if (pct < 5) return null;
@@ -5046,7 +5061,8 @@
         
         const isComplexChart = numCategories > 4 || isMulti;
         const cardColSpanClass = isComplexChart ? 'md:col-span-2' : '';
-        const canvasHeightClass = isComplexChart ? 'h-80' : 'h-56';
+        const isWideMarketChart = q === 'Principales mercados de exportación';
+        const canvasHeightClass = isWideMarketChart ? 'h-[520px]' : (isComplexChart ? 'h-80' : 'h-56');
 
         const typeBadgeText = isMulti ? 'Selección Múltiple' : 'Selección Única';
         const typeBadgeClass = isMulti ? 'bg-emerald-100 text-ceo-green' : 'bg-blue-100 text-ceo-blue';
@@ -5086,7 +5102,8 @@
           validTotal: validTotalMod,
           canvasId: canvasId,
           isComplex: isComplexChart,
-          isMulti: isMulti
+          isMulti: isMulti,
+          isWideMarket: isWideMarketChart
         };
 
         const initialType = numCategories <= 3 && !isComplexChart ? 'doughnut' : 'bar';
@@ -5127,7 +5144,9 @@
             label: dataObj.isMulti ? 'Empresas que la seleccionaron' : 'Empresas',
             data: dataObj.data,
             backgroundColor: ceoColors,
-            borderRadius: 4
+            borderRadius: 4,
+            barPercentage: dataObj.isWideMarket ? 0.82 : 0.9,
+            categoryPercentage: dataObj.isWideMarket ? 0.92 : 1
           }]
         },
         options: {
@@ -5136,8 +5155,15 @@
           indexAxis: indexAxis,
           plugins: { 
             datalabels: {
-              color: '#ffffff',
-              font: { weight: 'bold', size: 11 },
+              color: dataObj.isWideMarket && chartType === 'bar' ? '#23303D' : '#ffffff',
+              backgroundColor: dataObj.isWideMarket && chartType === 'bar' ? 'rgba(255,255,255,0.92)' : undefined,
+              borderRadius: dataObj.isWideMarket && chartType === 'bar' ? 3 : 0,
+              padding: dataObj.isWideMarket && chartType === 'bar' ? 3 : 0,
+              anchor: 'end',
+              align: indexAxis === 'x' ? 'top' : 'end',
+              offset: indexAxis === 'x' ? 3 : 0,
+              clamp: false,
+              font: { weight: 'bold', size: dataObj.isWideMarket ? 9 : 11 },
               formatter: function(value) {
                 let pct = dataObj.validTotal > 0 ? (value / dataObj.validTotal) * 100 : 0;
                 if (pct < 5) return null;
